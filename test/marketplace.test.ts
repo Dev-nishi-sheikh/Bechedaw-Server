@@ -195,3 +195,9 @@ test('admins can search and sort listings and filter orders by payment and date'
   assert.equal(orders.status,200);assert.equal(orders.body.length,1);assert.equal(String(orders.body[0]._id),completedOrderId);
   assert.equal((await admin.get('/api/admin/orders?from=2026-12-31&to=2026-01-01')).status,400);
 });
+
+test('admins can find payment transactions by status and transaction reference',async()=>{
+  const matches=await admin.get('/api/admin/transactions?status=refunded&q=BC-verified-test');
+  assert.equal(matches.status,200);assert.equal(matches.body.length,1);assert.equal(matches.body[0].transactionId,'BC-verified-test');
+  assert.equal((await admin.get('/api/admin/transactions?from=bad-date')).status,400);
+});
