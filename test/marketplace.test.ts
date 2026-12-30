@@ -133,6 +133,7 @@ test('buyer can review a paid delivered order exactly once',async()=>{
   const order=await Order.create({listing:listingId,buyer:buyerUser._id,seller:sellerUser._id,amount:12000,shippingAddress:'House 5, Road 3, Dhaka',paymentStatus:'paid',status:'delivered'});
   const session=request.agent(app);await session.post('/api/auth/sign-in/email').set('Origin','http://localhost:4000').send({email:'seller@example.test',password:'GoodPassword8'});
   const review=await session.post(`/api/orders/${order.id}/reviews`).send({rating:5,comment:'Exactly as described.'});assert.equal(review.status,201,JSON.stringify(review.body));
+  const listing=await request(app).get(`/api/listings/${listingId}`);assert.equal(listing.status,200);assert.equal(listing.body.sellerRating.average,5);assert.equal(listing.body.sellerRating.count,1);
   const duplicate=await session.post(`/api/orders/${order.id}/reviews`).send({rating:4,comment:'Duplicate attempt.'});assert.equal(duplicate.status,409);
   assert.equal((await session.get('/api/reviews/me')).body.length,1);
 });
