@@ -171,3 +171,11 @@ test('admins can manage category images and visibility without exposing hidden c
   assert.equal((await request(app).get('/api/categories')).body.some((category:{slug:string})=>category.slug==='garden-tools'),true);
   assert.equal((await admin.delete(`/api/admin/categories/${created.body._id}`)).status,204);
 });
+
+test('admin user search and ban immediately revoke a user session',async()=>{
+  const target=request.agent(app);await signup(target,'limited@example.test','Limited Account');
+  assert.equal((await target.get('/api/profile')).status,200);
+  const found=await admin.get('/api/admin/users?q=limited@example.test');assert.equal(found.status,200);assert.equal(found.body.length,1);
+  const banned=await admin.patch(`/api/admin/users/${found.body[0]._id}/ban`).send({banned:true});assert.equal(banned.status,200);assert.equal(banned.body.banned,true);
+  assert.equal((await target.get('/api/profile')).status,401);
+});
