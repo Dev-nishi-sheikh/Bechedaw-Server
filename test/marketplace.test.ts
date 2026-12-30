@@ -71,21 +71,28 @@ test('registration enforces mixed-case passwords and retains an authenticated se
 test('buyer cannot enter admin or seller routes and can submit one seller application',async()=>{
   assert.equal((await buyer.get('/api/admin/overview')).status,403);
   assert.equal((await buyer.get('/api/seller/listings')).status,403);
-  const application=await buyer.post('/api/seller/applications').send({businessName:'Neighbour Finds',businessDescription:'A small local store for carefully checked second-hand items.',contactPhone:'01700000000'});
+  const buyerUser=await User.findOne({email:'buyer@example.test'});assert.ok(buyerUser);
+  const applicationData={businessName:'Neighbour Finds',businessDescription:'A small local store for carefully checked second-hand items.',contactPhone:'01700000000',documentPublicId:`bechedaw/private/seller-documents/${buyerUser.id}/test.pdf`,documentFormat:'pdf'};
+  const application=await buyer.post('/api/seller/applications').send(applicationData);
   assert.equal(application.status,201);assert.equal(application.body.status,'pending');
-  const duplicate=await buyer.post('/api/seller/applications').send({businessName:'Neighbour Finds',businessDescription:'A small local store for carefully checked second-hand items.',contactPhone:'01700000000'});assert.equal(duplicate.status,409);
+  const duplicate=await buyer.post('/api/seller/applications').send(applicationData);assert.equal(duplicate.status,409);
   await signup(seller,'seller@example.test','Seller User');
   await signup(admin,'admin@example.test','Admin User');
   await User.updateOne({email:'admin@example.test'},{$set:{role:'admin'}});
+  const promoted=await admin.patch(`/api/admin/users/${(await User.findOne({email:'seller@example.test'}))?._id}/role`).send({role:'seller'});
+  assert.equal(promoted.status,200);assert.equal(promoted.body.sellerStatus,'approved');
+  assert.equal((await admin.patch(`/api/admin/users/${(await User.findOne({email:'admin@example.test'}))?._id}/role`).send({role:'user'})).status,400);
   const applications=await admin.get('/api/admin/applications');assert.equal(applications.status,200);assert.equal(applications.body.length,1);
   const review=await admin.patch(`/api/admin/applications/${application.body._id}`).send({status:'approved'});assert.equal(review.status,200);
-  const sellerProfile=await seller.get('/api/profile');assert.equal(sellerProfile.body.role,'user');
+  const sellerProfile=await seller.get('/api/profile');assert.equal(sellerProfile.body.role,'seller');assert.equal(sellerProfile.body.sellerStatus,'approved');
   const buyerApplication=await admin.get('/api/admin/applications?status=all');assert.equal(buyerApplication.body[0].status,'approved');
   const applicant=await User.findOne({email:'buyer@example.test'});assert.equal(applicant?.role,'seller');assert.equal(applicant?.sellerStatus,'approved');
 });
 
 test('approved sellers publish pending listings; admins moderate them; buyers can save and search',async()=>{
   const cat=await Category.create({name:'Electronics',slug:'electronics'});categoryId=String(cat._id);
+  const hidden=await Category.create({name:'Hidden category',slug:'hidden-category',isActive:false});
+  const visibleCategories=await request(app).get('/api/categories');assert.equal(visibleCategories.body.some((item:{slug:string})=>item.slug==='hidden-category'),false);assert.equal(visibleCategories.body.some((item:{slug:string})=>item.slug==='electronics'),true);
   const applicant=await User.findOne({email:'buyer@example.test'});assert.ok(applicant);
   seller= seller; // The buyer account owns the approved seller application; its existing agent is tested below after a fresh sign-in.
   const sellerAgent=request.agent(app);await sellerAgent.post('/api/auth/sign-in/email').set('Origin','http://localhost:4000').send({email:'buyer@example.test',password:'GoodPassword8'});
@@ -94,7 +101,10 @@ test('approved sellers publish pending listings; admins moderate them; buyers ca
   assert.equal((await request(app).get('/api/listings?q=Camera')).body.total,0);
   const moderated=await admin.patch(`/api/admin/listings/${listingId}`).send({status:'approved'});assert.equal(moderated.status,200);
   const results=await request(app).get('/api/listings?q=Camera&condition=Used&location=Dhaka&page=1&limit=12');assert.equal(results.status,200);assert.equal(results.body.total,1);assert.equal(results.body.items[0]._id,listingId);
+  assert.equal((await request(app).get('/api/listings?minPrice=20000&maxPrice=10000')).status,400);
+  assert.equal((await request(app).get('/api/listings?category=hidden-category')).body.total,0);
   const analytics=await admin.get('/api/admin/analytics');assert.equal(analytics.status,200);assert.equal(analytics.body.totals.listings,1);assert.equal(analytics.body.popularCategories[0].name,'Electronics');assert.equal((await buyer.get('/api/admin/analytics')).status,403);
+  const dashboard=await buyer.get('/api/dashboard/user');assert.equal(dashboard.status,200);assert.equal(dashboard.body.orders,0);assert.equal(dashboard.body.wishlist,0);assert.equal(dashboard.body.spent,0);
   const saved=await buyer.post(`/api/wishlist/${listingId}`);assert.equal(saved.status,200);assert.equal((await buyer.get('/api/wishlist')).body.length,1);
   assert.equal((await buyer.delete(`/api/wishlist/${listingId}`)).status,204);assert.equal((await buyer.get('/api/wishlist')).body.length,0);
   const category=await admin.post('/api/admin/categories').send({name:'Books'});assert.equal(category.status,201,JSON.stringify(category.body));
@@ -130,6 +140,7 @@ test('buyer can review a paid delivered order exactly once',async()=>{
 test('SSLCommerz callback verifies amounts, ships and delivers orders, and tracks refund state',async()=>{
   const models=await import('../src/models/index.js');const {confirmGatewayPayment}=await import('../src/services/payments.js');const buyerUser=await User.findOne({email:'seller@example.test'});const sellerUser=await User.findOne({email:'buyer@example.test'});assert.ok(buyerUser&&sellerUser);
   const order=await models.Order.create({listing:listingId,buyer:buyerUser._id,seller:sellerUser._id,amount:12000,shippingAddress:'House 5, Road 3, Dhaka'});
+  const preserve=await buyer.delete(`/api/seller/listings/${listingId}`);assert.equal(preserve.status,409);assert.ok(await Listing.exists({_id:listingId}));
   await Listing.updateOne({_id:listingId},{$set:{reservedBy:buyerUser._id,reservedUntil:new Date(Date.now()+600_000)}});
   const payment=await models.Payment.create({order:order._id,transactionId:'BC-verified-test',amount:12000});
   process.env.SSLCOMMERZ_STORE_ID='test-store';process.env.SSLCOMMERZ_STORE_PASSWORD='test-password';process.env.SERVER_PUBLIC_URL='https://api.example.test';
