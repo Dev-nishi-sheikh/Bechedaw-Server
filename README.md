@@ -1,37 +1,53 @@
 # Bechedaw Server
 
-Express 5 and TypeScript API. Better Auth manages email/password sessions and JWTs; MongoDB stores users, categories, listings, orders, payments, reviews, seller applications, wishlists, and notifications.
+Express 5 and TypeScript API for Bechedaw.com. Better Auth manages email/password sessions and JWTs; MongoDB stores marketplace data.
+
+## Live API
+
+- Base URL: https://bechedaw-api-70a6.onrender.com
+- Health: https://bechedaw-api-70a6.onrender.com/api/health
+- Render blueprint: `render.yaml`
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set `MONGODB_URI`, a unique 32+ character `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL`.
-2. Run `npm install` and `npm run dev`.
-3. The API listens at `http://localhost:4000/api`; Better Auth is mounted at `/api/auth`.
-4. Create the first admin role through a controlled database operation. No shared admin credentials are provided.
+1. Copy `.env.example` to `.env` and set `MONGODB_URI`, a unique random `BETTER_AUTH_SECRET` (32+ characters), `BETTER_AUTH_URL=http://localhost:4000`, and `CLIENT_ORIGIN=http://localhost:3000`.
+2. Run `npm ci` and `npm run dev`.
+3. API routes are under `/api`; Better Auth is mounted at `/api/auth`.
+4. Create categories before sellers publish listings.
 
-## Features and routes
+## Main capabilities
 
-- Public catalog: `GET /api/health`, `/api/categories`, `/api/listings`, `/api/listings/:id`, `POST /api/assistant`.
-- Buyer: profile, orders and order details, reviews after delivery, wishlist, seller application, and notification read state.
-- Buyer payment history: `GET /api/payments/me` returns only the signed-in buyer's gateway transactions.
-- Seller: application status, listing create/edit/delete, sales, shipping updates, and profile.
-- Admin: overview/analytics, users and roles, seller applications and private documents, listing moderation, categories, orders, transactions, reviews, and refund workflows.
-- Checkout: `POST /api/orders` creates a reserved order and initializes an SSLCommerz hosted session. Gateway callbacks are under `/api/payments/sslcommerz/*`; callback validation is server-side and idempotent. Risk flagged payments are held for review.
-- Uploads: `POST /api/uploads/image` accepts listing/profile images; `POST /api/uploads/seller-document` stores private seller documents. Files are capped at 5 MB and checked by file signature.
+- Better Auth email/password sessions, JWT verification, role middleware, seller approval checks, and account ownership enforcement.
+- Public catalog search: title/description, category, location, condition, min/max price, sort, and pagination.
+- Buyer profiles, orders, payment history, delivery confirmation, one review per delivered order, wishlist, notifications, and seller applications.
+- Seller listing create/edit/remove, sales, shipping updates, and dashboard aggregation.
+- Admin moderation and user, seller, listing, category, order, payment, and review management.
+- Admin and seller analytics use MongoDB aggregation pipelines.
+- SSLCommerz checkout and server-side callback validation, idempotent payment confirmation, risk hold, and refund checks.
+- Cloudinary image uploads and private seller documents.
+- Gemini assistant wording is optional; product matches come from approved database listings.
 
-Set `SERVER_PUBLIC_URL` to the public HTTPS API address for gateway callbacks. Set `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWORD`, and `SSLCOMMERZ_IS_LIVE` to enable checkout. Set the Cloudinary variables to enable uploads; seller documents use private storage and short-lived admin access links. `GEMINI_API_KEY` enables optional assistant wording. Recommendations always come from matching approved database listings.
+## First Admin
 
-Without provider credentials, the respective checkout and upload routes return service unavailable; no fake transaction or stored file is created. Keep `.env` private.
+There are no default credentials. Configure `MONGODB_URI`, `BETTER_AUTH_URL`, and `BETTER_AUTH_SECRET`, then run `npm run bootstrap:admin` with `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` set in the environment. This one-time command refuses to create an admin when one already exists and does not print the password. Remove the temporary bootstrap variables afterwards. Never commit the account password.
+
+## Provider environment
+
+See `.env.example` for variable names. Keep all provider credentials server-side. Set `SERVER_PUBLIC_URL` to the public HTTPS API URL for SSLCommerz callbacks. In Render, configure the Vercel origin exactly in `CLIENT_ORIGIN`. Keep `SSLCOMMERZ_IS_LIVE=false` while testing sandbox flows; do not switch to live mode without a production merchant account and an approved release.
+
+The API was live and its health endpoint responded successfully in the latest check. A complete deployed SSLCommerz sandbox checkout remains unverified until the merchant Store ID and Store Password are available. Gemini and Cloudinary provider calls also require their corresponding secrets in Render.
 
 ## Verification
 
-- `npm test` runs API integration tests against an ephemeral MongoDB replica set (`mongodb-memory-server`).
-- `npm run typecheck` and `npm run build` check the TypeScript project.
+```sh
+npm test
+npm run typecheck
+npm run build
+```
 
-Live Atlas, SSLCommerz, Gemini, and Cloudinary behavior needs the corresponding credentials and was not exercised by the local automated suite.
+Integration tests use an ephemeral MongoDB replica set. They do not substitute for an SSLCommerz sandbox transaction.
 
-## Deployment preparation (Render)
+## Packages
 
-The repository includes `render.yaml` for a Node web service. Create an Atlas cluster and database user first, then create a Render Blueprint from this repository. In the service environment, set `MONGODB_URI` to the Atlas connection string, `BETTER_AUTH_URL` and `SERVER_PUBLIC_URL` to the deployed API HTTPS URL, and `CLIENT_ORIGIN` to the deployed frontend origin (scheme and host only). The Render blueprint generates `BETTER_AUTH_SECRET`; keep it private. Add provider secrets in Render's environment settings. Keep `SSLCOMMERZ_IS_LIVE=false` until sandbox callbacks have been verified; switch it only after the merchant live account is ready.
-
-For the Vercel frontend, import the client repository and set `NEXT_PUBLIC_API_URL` to `<API HTTPS URL>/api`. After deployment, set that exact Vercel origin in the backend `CLIENT_ORIGIN` and redeploy the API. Never put server credentials in the frontend environment. These are setup instructions only; no production resources or URLs have been created from this workspace.
+Runtime: `@google/generative-ai`, `better-auth`, `cloudinary`, `cors`, `dotenv`, `express`, `express-rate-limit`, `file-type`, `helmet`, `mongoose`, `multer`, `zod`.
+Development: `mongodb-memory-server`, `supertest`, `tsx`, `typescript`, and Express/Multer/CORS/Supertest/Node type packages.
