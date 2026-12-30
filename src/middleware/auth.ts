@@ -1,0 +1,9 @@
+import type { Request, Response, NextFunction } from 'express';
+import { fromNodeHeaders } from 'better-auth/node';
+import { auth } from '../services/auth.js';
+
+export type Role='admin'|'user'|'seller';
+declare global { namespace Express { interface Request { user?: {id:string;email:string;name:string;role:Role;sellerStatus:string} } } }
+export async function authenticateUser(req:Request,res:Response,next:NextFunction){try{const authorization=req.get('authorization');let userId:string|undefined,email:string|undefined;if(authorization?.startsWith('Bearer ')){const verified=await auth.api.verifyJWT({body:{token:authorization.slice(7),...(process.env.BETTER_AUTH_URL?{issuer:process.env.BETTER_AUTH_URL}:{})}});userId=verified.payload?.sub;}else{const session=await auth.api.getSession({headers:fromNodeHeaders(req.headers)});userId=session?.user.id;email=session?.user.email;}if(!userId&&!email){res.status(401).json({error:'Authentication required'});return;}const {User}=await import('../models/index.js');const user=await User.findOne({...(userId?{_id:userId}:{email}),banned:{$ne:true}}).lean().exec() as { _id:unknown; email:string; name:string; role:Role; sellerStatus:string }|null;if(!user){res.status(401).json({error:'Account unavailable'});return;}req.user={id:String(user._id),email:user.email,name:user.name,role:user.role,sellerStatus:user.sellerStatus};next();}catch{res.status(401).json({error:'Invalid session or token'});}}
+export function requireRole(...roles:Role[]){return(req:Request,res:Response,next:NextFunction)=>{if(!req.user)return res.status(401).json({error:'Authentication required'});if(!roles.includes(req.user.role))return res.status(403).json({error:'Insufficient permissions'});next();};}
+export function requireApprovedSeller(req:Request,res:Response,next:NextFunction){if(!req.user||req.user.role!=='seller'||req.user.sellerStatus!=='approved')return res.status(403).json({error:'Approved seller access required'});next();}
