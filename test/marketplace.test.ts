@@ -187,3 +187,11 @@ test('buyers cannot inspect or review another account’s order',async()=>{
   assert.equal((await outsider.get(`/api/orders/${completedOrderId}`)).status,404);
   assert.equal((await outsider.post(`/api/orders/${completedOrderId}/reviews`).send({rating:1,comment:'Not my order'})).status,403);
 });
+
+test('admins can search and sort listings and filter orders by payment and date',async()=>{
+  const listings=await admin.get('/api/admin/listings?status=all&q=Used&location=Dhaka&sort=price_desc');
+  assert.equal(listings.status,200);assert.equal(listings.body.length,3);assert.ok(listings.body[0].price>=listings.body[1].price);
+  const orders=await admin.get(`/api/admin/orders?status=delivered&paymentStatus=paid&q=${completedOrderId}`);
+  assert.equal(orders.status,200);assert.equal(orders.body.length,1);assert.equal(String(orders.body[0]._id),completedOrderId);
+  assert.equal((await admin.get('/api/admin/orders?from=2026-12-31&to=2026-01-01')).status,400);
+});
