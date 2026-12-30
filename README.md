@@ -13,7 +13,7 @@ Express 5 and TypeScript API for Bechedaw.com. Better Auth manages email/passwor
 1. Copy `.env.example` to `.env` and set `MONGODB_URI`, a unique random `BETTER_AUTH_SECRET` (32+ characters), `BETTER_AUTH_URL=http://localhost:4000`, and `CLIENT_ORIGIN=http://localhost:3000`.
 2. Run `npm ci` and `npm run dev`.
 3. API routes are under `/api`; Better Auth is mounted at `/api/auth`.
-4. Create categories before sellers publish listings.
+4. Production startup seeds starter categories only when the category collection is empty. Admins can create, rename, hide, reactivate, or remove categories from the dashboard.
 
 ## Main capabilities
 
