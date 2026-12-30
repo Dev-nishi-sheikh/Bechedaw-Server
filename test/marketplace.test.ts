@@ -108,6 +108,8 @@ test('approved sellers publish pending listings; admins moderate them; buyers ca
   const saved=await buyer.post(`/api/wishlist/${listingId}`);assert.equal(saved.status,200);assert.equal((await buyer.get('/api/wishlist')).body.length,1);
   assert.equal((await buyer.delete(`/api/wishlist/${listingId}`)).status,204);assert.equal((await buyer.get('/api/wishlist')).body.length,0);
   const category=await admin.post('/api/admin/categories').send({name:'Books'});assert.equal(category.status,201,JSON.stringify(category.body));
+  for(const title of ['Used desk lamp','Used wall clock']){const item=await sellerAgent.post('/api/listings').send({title,description:`A carefully checked ${title.toLowerCase()} in good working condition.`,price:1500,category:category.body._id,condition:'Used',location:'Dhaka',images:[]});assert.equal(item.status,201,JSON.stringify(item.body));assert.equal((await admin.patch(`/api/admin/listings/${item.body._id}`).send({status:'approved'})).status,200);}
+  const firstPage=await request(app).get('/api/listings?q=Used&page=1&limit=2');const secondPage=await request(app).get('/api/listings?q=Used&page=2&limit=2');assert.equal(firstPage.body.total,3);assert.equal(firstPage.body.items.length,2);assert.equal(firstPage.body.pages,2);assert.equal(secondPage.body.items.length,1);
 });
 
 test('checkout refuses to fabricate a charge when SSLCommerz is not configured',async()=>{
@@ -157,4 +159,15 @@ test('SSLCommerz callback verifies amounts, ships and delivers orders, and track
 test('uploads reject spoofed file types and do not claim storage is available without Cloudinary credentials',async()=>{
   const spoof=await buyer.post('/api/uploads/profile-image').attach('file',Buffer.from('not a PNG'),'avatar.png');assert.equal(spoof.status,415);
   const pdf=Buffer.from('%PDF-1.4\n% test document\n');const unavailable=await seller.post('/api/uploads/seller-document').attach('file',pdf,{filename:'verification.pdf',contentType:'application/pdf'});assert.equal(unavailable.status,503);assert.match(unavailable.body.error,/not configured/);
+});
+
+test('admins can manage category images and visibility without exposing hidden categories',async()=>{
+  const created=await admin.post('/api/admin/categories').send({name:'Garden tools',description:'Tools for a small garden.',image:'https://images.example.test/garden.jpg',isActive:false});
+  assert.equal(created.status,201,JSON.stringify(created.body));assert.equal(created.body.isActive,false);
+  const all=await admin.get('/api/admin/categories');assert.ok(all.body.some((category:{slug:string})=>category.slug==='garden-tools'));
+  const visible=await request(app).get('/api/categories');assert.equal(visible.body.some((category:{slug:string})=>category.slug==='garden-tools'),false);
+  const changed=await admin.patch(`/api/admin/categories/${created.body._id}`).send({isActive:true,description:'Garden and outdoor tools.'});
+  assert.equal(changed.status,200);assert.equal(changed.body.isActive,true);
+  assert.equal((await request(app).get('/api/categories')).body.some((category:{slug:string})=>category.slug==='garden-tools'),true);
+  assert.equal((await admin.delete(`/api/admin/categories/${created.body._id}`)).status,204);
 });
