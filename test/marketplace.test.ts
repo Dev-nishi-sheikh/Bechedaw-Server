@@ -15,6 +15,7 @@ let seller:SuperAgentTest;
 let admin:SuperAgentTest;
 let categoryId='';
 let listingId='';
+let completedOrderId='';
 
 before(async()=>{
   repl=await MongoMemoryReplSet.create({replSet:{count:1,storageEngine:'wiredTiger'}});
@@ -133,6 +134,7 @@ test('database-backed assistant recommends only matching public inventory',async
 test('buyer can review a paid delivered order exactly once',async()=>{
   const {Order}=await import('../src/models/index.js');const buyerUser=await User.findOne({email:'seller@example.test'});const sellerUser=await User.findOne({email:'buyer@example.test'});assert.ok(buyerUser&&sellerUser);
   const order=await Order.create({listing:listingId,buyer:buyerUser._id,seller:sellerUser._id,amount:12000,shippingAddress:'House 5, Road 3, Dhaka',paymentStatus:'paid',status:'delivered'});
+  completedOrderId=String(order._id);
   const session=request.agent(app);await session.post('/api/auth/sign-in/email').set('Origin','http://localhost:4000').send({email:'seller@example.test',password:'GoodPassword8'});
   const review=await session.post(`/api/orders/${order.id}/reviews`).send({rating:5,comment:'Exactly as described.'});assert.equal(review.status,201,JSON.stringify(review.body));
   const listing=await request(app).get(`/api/listings/${listingId}`);assert.equal(listing.status,200);assert.equal(listing.body.sellerRating.average,5);assert.equal(listing.body.sellerRating.count,1);
@@ -178,4 +180,10 @@ test('admin user search and ban immediately revoke a user session',async()=>{
   const found=await admin.get('/api/admin/users?q=limited@example.test');assert.equal(found.status,200);assert.equal(found.body.length,1);
   const banned=await admin.patch(`/api/admin/users/${found.body[0]._id}/ban`).send({banned:true});assert.equal(banned.status,200);assert.equal(banned.body.banned,true);
   assert.equal((await target.get('/api/profile')).status,401);
+});
+
+test('buyers cannot inspect or review another account’s order',async()=>{
+  const outsider=request.agent(app);await signup(outsider,'outsider@example.test','Outside Buyer');
+  assert.equal((await outsider.get(`/api/orders/${completedOrderId}`)).status,404);
+  assert.equal((await outsider.post(`/api/orders/${completedOrderId}/reviews`).send({rating:1,comment:'Not my order'})).status,403);
 });
