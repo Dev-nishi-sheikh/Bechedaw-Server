@@ -35,7 +35,7 @@ There are no default credentials. Configure `MONGODB_URI`, `BETTER_AUTH_URL`, an
 
 See `.env.example` for variable names. Keep all provider credentials server-side. Set `SERVER_PUBLIC_URL` to the public HTTPS API URL for SSLCommerz callbacks. In Render, configure the Vercel origin exactly in `CLIENT_ORIGIN`. Keep `SSLCOMMERZ_IS_LIVE=false` while testing sandbox flows; do not switch to live mode without a production merchant account and an approved release.
 
-The deployed API health endpoint and SSLCommerz sandbox session creation have been checked. The cancellation callback was verified after the payment notification fix. A successful sandbox payment and its resulting delivery and review flow still need end-to-end verification. Gemini and Cloudinary calls require their corresponding server environment variables.
+The deployed API health endpoint, SSLCommerz sandbox session creation, cancellation callback, and successful sandbox payment were checked. The buyer dashboard showed the test order as paid and the payment history showed success. Live shipment, delivery, and review still need verification with the seller and buyer accounts. Gemini and Cloudinary calls require their corresponding server environment variables.
 
 ## Verification
 
