@@ -201,3 +201,20 @@ test('admins can find payment transactions by status and transaction reference',
   assert.equal(matches.status,200);assert.equal(matches.body.length,1);assert.equal(matches.body[0].transactionId,'BC-verified-test');
   assert.equal((await admin.get('/api/admin/transactions?from=bad-date')).status,400);
 });
+
+test('demo listings are opt-in and seeding is repeat-safe',async()=>{
+  const prior=process.env.DEMO_DATA_ENABLED;
+  try{
+    delete process.env.DEMO_DATA_ENABLED;
+    const {seedDemoListings}=await import('../src/services/demo-seed.js');
+    assert.deepEqual(await seedDemoListings(),{inserted:0,enabled:false});
+const categories=[['Electronics','electronics'],['Furniture','furniture'],['Vehicles','vehicles'],['Books','books'],['Fashion','fashion'],['Home Appliances','home-appliances']] as const;
+    for(const [name,slug] of categories)await Category.updateOne({name},{$setOnInsert:{name,slug,isActive:true}},{upsert:true});
+    process.env.DEMO_DATA_ENABLED='true';
+    assert.deepEqual(await seedDemoListings(),{inserted:12,enabled:true});
+    assert.deepEqual(await seedDemoListings(),{inserted:0,enabled:true});
+    assert.equal(await Listing.countDocuments({title:/^Sample ·/}),12);
+  }finally{
+    if(prior===undefined)delete process.env.DEMO_DATA_ENABLED;else process.env.DEMO_DATA_ENABLED=prior;
+  }
+});
