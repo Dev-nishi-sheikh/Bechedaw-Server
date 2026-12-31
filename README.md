@@ -13,7 +13,7 @@ Express 5 and TypeScript API for Bechedaw.com. Better Auth manages email/passwor
 1. Copy `.env.example` to `.env` and set `MONGODB_URI`, a unique random `BETTER_AUTH_SECRET` (32+ characters), `BETTER_AUTH_URL=http://localhost:4000`, and `CLIENT_ORIGIN=http://localhost:3000`.
 2. Run `npm ci` and `npm run dev`.
 3. API routes are under `/api`; Better Auth is mounted at `/api/auth`.
-4. Production startup seeds starter categories only when the category collection is empty. Set `DEMO_DATA_ENABLED=true` to add 12 clearly marked sample listings and their demo seller; seeding is idempotent and does not create orders or payments. Admins can create, rename, hide, reactivate, or remove categories from the dashboard.
+4. Production startup seeds starter categories only when the category collection is empty. Set `DEMO_DATA_ENABLED=true` to add 42 clearly marked sample listings across all six starter categories and their demo seller; seeding is idempotent and does not create orders or payments. Admins can create, rename, hide, reactivate, or remove categories from the dashboard.
 
 ## Main capabilities
 

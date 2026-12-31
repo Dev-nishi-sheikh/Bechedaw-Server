@@ -211,9 +211,10 @@ test('demo listings are opt-in and seeding is repeat-safe',async()=>{
 const categories=[['Electronics','electronics'],['Furniture','furniture'],['Vehicles','vehicles'],['Books','books'],['Fashion','fashion'],['Home Appliances','home-appliances']] as const;
     for(const [name,slug] of categories)await Category.updateOne({name},{$setOnInsert:{name,slug,isActive:true}},{upsert:true});
     process.env.DEMO_DATA_ENABLED='true';
-    assert.deepEqual(await seedDemoListings(),{inserted:12,enabled:true});
+    assert.deepEqual(await seedDemoListings(),{inserted:42,enabled:true});
     assert.deepEqual(await seedDemoListings(),{inserted:0,enabled:true});
-    assert.equal(await Listing.countDocuments({title:/^Sample ·/}),12);
+    assert.equal(await Listing.countDocuments({title:/^Sample ·/}),42);
+    assert.equal(await Listing.distinct('category',{title:/^Sample ·/}).then(ids=>ids.length),6);
   }finally{
     if(prior===undefined)delete process.env.DEMO_DATA_ENABLED;else process.env.DEMO_DATA_ENABLED=prior;
   }
